@@ -16,9 +16,9 @@ export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
   try {
-    const { supabase } = await authenticateBearer(request.headers.get("authorization"));
+    const { supabase, user } = await authenticateBearer(request.headers.get("authorization"));
     const formData = await request.formData();
-    const result = await extractForMobile(supabase, formData.get("file") as File | null);
+    const result = await extractForMobile(supabase, user.id, formData.get("file") as File | null);
     return NextResponse.json(result);
   } catch (err) {
     return errorResponse(err, "mobile-extract");
