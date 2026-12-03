@@ -1,7 +1,9 @@
 -- ============================================================================
 -- byeBills — fix "column reference is ambiguous" in the quota functions
--- Run once in the Supabase SQL editor on databases that already have
--- trial_quota_setup.sql. Idempotent, deletes no data, keeps existing grants.
+-- ONLY for databases already on the daily model (extraction_usage has a "day"
+-- column). On the old monthly model run migrate_monthly_to_daily_quota.sql
+-- instead; it already includes this change.
+-- Run once in the Supabase SQL editor. Idempotent, deletes no data, keeps existing grants.
 -- The result columns "used" and "daily_cap" clash with table columns of the
 -- same name; "#variable_conflict use_column" resolves them to the table column.
 -- ============================================================================

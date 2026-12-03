@@ -1,7 +1,9 @@
 -- ============================================================================
 -- byeBills — scan refunds are server-only
--- Run once in the Supabase SQL editor on databases that already have
--- trial_quota_setup.sql. Idempotent, deletes no data.
+-- ONLY for databases already on the daily model (extraction_usage has a "day"
+-- column). On the old monthly model run migrate_monthly_to_daily_quota.sql
+-- instead; it already includes this change.
+-- Run once in the Supabase SQL editor. Idempotent, deletes no data.
 -- (Do NOT re-run trial_quota_setup.sql for this: it resets extraction_usage.)
 -- ============================================================================
 begin;
