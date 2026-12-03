@@ -10,6 +10,8 @@ export const DEFAULT_FALLBACK_MODEL = "gemini-3.5-flash-lite";
 export const TOTAL_BUDGET_MS = 45_000;
 /** Per call, and for all calls to the primary model together: leaves the fallback 20 s. */
 const CALL_TIMEOUT_MS = 25_000;
+/** Same, when a later provider needs part of the budget (opts.reserveMs). */
+const CALL_TIMEOUT_WITH_RESERVE_MS = 20_000;
 /** Don't start a second primary call with less time than this. */
 const MIN_RETRY_MS = 5_000;
 const BACKOFF_MS = 1_000;
@@ -44,12 +46,14 @@ type Outcome =
  * Only temporary failures move on; if none succeeds, throws LLMBusyError.
  */
 export async function generateContent(
-  opts: { apiKey: string; model: string; fallbackModel: string; body: unknown },
+  opts: { apiKey: string; model: string; fallbackModel: string; body: unknown; reserveMs?: number },
   overrides: Partial<GeminiDeps> = {}
 ): Promise<Record<string, unknown>> {
   const deps = { ...defaultDeps, ...overrides };
   const apiKey = opts.apiKey.trim(); // a stray newline would be an invalid header
   const body = JSON.stringify(opts.body);
+  const reserveMs = opts.reserveMs ?? 0;
+  const primaryMs = reserveMs > 0 ? CALL_TIMEOUT_WITH_RESERVE_MS : CALL_TIMEOUT_MS;
   const start = deps.now();
   const left = (budget: number) => Math.floor(start + budget - deps.now());
 
@@ -64,13 +68,13 @@ export async function generateContent(
     return outcome;
   };
 
-  let result = await attempt(opts.model, CALL_TIMEOUT_MS);
+  let result = await attempt(opts.model, primaryMs);
   if (result.ok) return result.json;
 
   const backoff = BACKOFF_MS + Math.round(deps.random() * JITTER_MS);
-  if (left(CALL_TIMEOUT_MS) - backoff >= MIN_RETRY_MS) {
+  if (left(primaryMs) - backoff >= MIN_RETRY_MS) {
     await deps.sleep(backoff);
-    result = await attempt(opts.model, Math.max(1, left(CALL_TIMEOUT_MS)));
+    result = await attempt(opts.model, Math.max(1, left(primaryMs)));
     if (result.ok) return result.json;
   }
 
@@ -78,11 +82,11 @@ export async function generateContent(
   if (result.status !== 429) {
     result = await attempt(
       opts.fallbackModel,
-      Math.max(1, Math.min(CALL_TIMEOUT_MS, left(TOTAL_BUDGET_MS)))
+      Math.max(1, Math.min(CALL_TIMEOUT_MS, left(TOTAL_BUDGET_MS - reserveMs)))
     );
     if (result.ok) return result.json;
   }
-  throw new LLMBusyError(result.message);
+  throw new LLMBusyError(result.message, { rateLimited: result.status === 429 });
 }
 
 async function callOnce(

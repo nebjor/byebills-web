@@ -13,7 +13,7 @@ This repo has the Next.js site and the API used by both the web app and the mobi
 - **Mobile API** (`/api/mobile/extract`): authenticated with the user's Supabase JWT, with a quota enforced on the server
 - **Trial and quota system** written in Postgres: 7-day trial, 30 scans per day, atomic check-and-increment in `SECURITY DEFINER` functions, Row Level Security on all tables. Details are in [docs/anti-abuse.md](docs/anti-abuse.md)
 - **/drop**: a password-protected demo where you can drop a batch of invoices and get a statement and a CSV export
-- A small provider abstraction for the LLM (`src/server/extraction/llm`), so Gemini can be swapped for another model
+- A small provider abstraction for the LLM (`src/server/extraction/llm`), so Gemini can be swapped for another model (Claude Haiku is the optional last fallback)
 
 ## Stack
 
@@ -41,7 +41,7 @@ src/
     api/**/route.ts       Thin HTTP handlers: parse/validate -> auth -> call src/server -> respond
   components/             React UI components
   server/                 Backend logic, NO Next.js imports (unit-testable)
-    extraction/           Upload -> quota -> LLM (llm/ = Gemini provider) -> duplicate check
+    extraction/           Upload -> quota -> LLM (llm/ = Gemini and Claude providers) -> duplicate check
     transactions/         zod field whitelist + insert with ownership check
     auth.ts               Bearer-token auth, service-role client, profile upsert
     uploads.ts quota.ts   Pure rules: file size/MIME whitelist, quota decision

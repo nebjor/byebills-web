@@ -49,11 +49,13 @@ export default function Privacy() {
             process data in good faith and proportionately; under the GDPR our bases are Art. 6(1)(b), (f) and (a).
           </Section>
 
-          <Section title="4. AI processing (Google / Gemini)">
+          <Section title="4. AI processing (Google / Gemini, Anthropic / Claude)">
             When you scan a receipt, the image is sent to <strong>Google</strong> (Gemini API) to extract fields such as
             amount, date and vendor. Google acts as our processor under a data-processing agreement; where data reaches
-            the US, Google is certified under the EU–US and Swiss–US Data Privacy Framework. We use the API on terms
-            under which your content is <strong>not used to train models</strong>. AI output can be inaccurate — you
+            the US, Google is certified under the EU–US and Swiss–US Data Privacy Framework. We use the Gemini API on
+            terms under which your content is <strong>not used to train models</strong>. The image may also be sent to{" "}
+            <strong>Anthropic</strong> (Claude API) for the same purpose, for example when Google&apos;s service is
+            unavailable. AI output can be inaccurate — you
             review and edit every extraction before it is saved.
           </Section>
 

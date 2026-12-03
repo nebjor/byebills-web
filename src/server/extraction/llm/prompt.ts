@@ -28,3 +28,15 @@ Rules:
 - Output document_date and due_date as ISO YYYY-MM-DD; a date must never be in the future. On faded/crumpled thermal receipts a "6" can look like a "0" — if the year is ambiguous, choose the most recent plausible year
 - Set confidence based on how clear/readable the document is
 - Return ONLY valid JSON, no markdown fences, no explanation`;
+
+/** The prompt plus today's date, used by every provider. */
+export function buildPrompt(now = new Date()): string {
+  const today = now.toISOString().slice(0, 10);
+  const year = now.getFullYear();
+  return (
+    `${EXTRACTION_PROMPT}\n\nToday's date is ${today} (current year ${year}). ` +
+    `Receipts are almost always from ${year}, occasionally the previous year, and never in the future. ` +
+    `If a printed year digit is ambiguous (e.g. a "6" that looks like a "0"), choose the most recent plausible year (prefer ${year}). ` +
+    `Do not output a year more than one year before ${year}.`
+  );
+}

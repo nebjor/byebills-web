@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GeminiProvider } from "./gemini.ts";
 import { DEFAULT_FALLBACK_MODEL, TOTAL_BUDGET_MS, type GeminiDeps } from "./gemini-request.ts";
-import { toExtractionError } from "./extraction-error.ts";
+import { LLMBusyError, toExtractionError } from "./extraction-error.ts";
 
 const KEY = "secret-key-123";
 const PRIMARY = "primary-model";
@@ -110,7 +110,9 @@ for (const status of [400, 401, 403, 404]) {
 
 test("429 never moves on to the fallback model (keeps a per-model quota ceiling)", async () => {
   const w = world([429, 429, 200]);
-  const err = toExtractionError(await failure(w.run), "busy");
+  const raw = await failure(w.run);
+  assert.ok(raw instanceof LLMBusyError && raw.rateLimited); // keeps Claude out, too
+  const err = toExtractionError(raw, "busy");
   assert.deepEqual(models(w), [PRIMARY, PRIMARY]);
   assert.equal(err.status, 503);
 });
@@ -149,7 +151,9 @@ test("the total never exceeds the 45 s budget, whatever mix of failures", async 
 
 test("all overloaded: 503 with the caller's busy message only", async () => {
   const w = world([503, 503, 503]);
-  const err = toExtractionError(await failure(w.run), "bitte warten");
+  const raw = await failure(w.run);
+  assert.ok(raw instanceof LLMBusyError && !raw.rateLimited);
+  const err = toExtractionError(raw, "bitte warten");
   assert.equal(err.status, 503);
   assert.equal(err.message, "bitte warten");
   assert.equal(err.extra, undefined);

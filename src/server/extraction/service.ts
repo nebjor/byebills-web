@@ -24,7 +24,7 @@ async function runExtraction(base64: string, mimeType: string, busyMessage = BUS
   try {
     const provider = getLLMProvider();
     const extraction = await provider.extractInvoice(base64, mimeType);
-    return { extraction, providerName: provider.name };
+    return { extraction, providerName: extraction.provider ?? provider.name };
   } catch (err) {
     console.error("[extraction] LLM call failed", err);
     throw toExtractionError(err, busyMessage);
