@@ -3,9 +3,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "../errors";
 import { checkUpload } from "../uploads";
 import { decideQuota, type QuotaRow } from "../quota";
-import { refundScan } from "../refund";
+import { refundOnFailure } from "../refund";
 import { createAdminClient } from "../auth";
 import { getLLMProvider } from "./llm";
+import { toExtractionError } from "./llm/extraction-error";
+
+const BUSY_EN = "The AI service is busy right now. Please try again in a few minutes.";
+const BUSY_DE = "KI-Dienst überlastet. Bitte in ein paar Minuten erneut versuchen.";
 
 /** Validates the upload and returns its base64 + mime type. Throws AppError. */
 export async function readUpload(file: File | null, opts: { defaultMime?: string } = {}) {
@@ -15,22 +19,22 @@ export async function readUpload(file: File | null, opts: { defaultMime?: string
   return { base64: Buffer.from(bytes).toString("base64"), mimeType: check.mimeType };
 }
 
-/** Runs the LLM. Internal failures are logged and surfaced as a generic 500. */
-async function runExtraction(base64: string, mimeType: string) {
+/** Runs the LLM. Failures are logged; clients get 503 `busyMessage` on overload, else a generic 500. */
+async function runExtraction(base64: string, mimeType: string, busyMessage = BUSY_EN) {
   try {
     const provider = getLLMProvider();
     const extraction = await provider.extractInvoice(base64, mimeType);
     return { extraction, providerName: provider.name };
   } catch (err) {
     console.error("[extraction] LLM call failed", err);
-    throw new AppError(500, "Extraction failed. Please try again.");
+    throw toExtractionError(err, busyMessage);
   }
 }
 
 /** Public demo (shared-password gated, no DB, no quota). */
 export async function extractDemo(file: File | null) {
   const { base64, mimeType } = await readUpload(file);
-  const { extraction } = await runExtraction(base64, mimeType);
+  const { extraction } = await runExtraction(base64, mimeType, BUSY_DE); // /drop is German
   return { extraction: extraction.data, confidence: extraction.confidence };
 }
 
@@ -59,13 +63,10 @@ async function extractWithQuota(
 ) {
   const { base64, mimeType } = await readUpload(file, { defaultMime });
   const quota = await consumeQuota(supabase);
-  try {
-    const result = await runExtraction(base64, mimeType);
-    return { ...result, quota };
-  } catch (err) {
-    await refundScan(createAdminClient(), userId); // don't charge the user for our failure
-    throw err;
-  }
+  const result = await refundOnFailure(createAdminClient, userId, () =>
+    runExtraction(base64, mimeType)
+  );
+  return { ...result, quota };
 }
 
 /** Mobile endpoint: response shape is part of the app contract. */

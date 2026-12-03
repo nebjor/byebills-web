@@ -1,22 +1,39 @@
 import type { LLMProvider, ExtractionResult } from "./types";
-import { EXTRACTION_PROMPT } from "./prompt";
+import { EXTRACTION_PROMPT } from "./prompt.ts";
+import {
+  DEFAULT_FALLBACK_MODEL,
+  DEFAULT_MODEL,
+  generateContent,
+  type GeminiDeps,
+} from "./gemini-request.ts";
+
+type GeminiResponse = Record<string, unknown> & {
+  candidates?: { content?: { parts?: { text?: string }[] } }[];
+};
 
 export class GeminiProvider implements LLMProvider {
   name = "gemini";
   private apiKey: string;
   private model: string;
+  private fallbackModel: string;
+  private deps: Partial<GeminiDeps>;
 
-  constructor(apiKey: string, model = "gemini-flash-latest") {
+  constructor(
+    apiKey: string,
+    model?: string,
+    fallbackModel?: string,
+    deps: Partial<GeminiDeps> = {}
+  ) {
     this.apiKey = apiKey;
-    this.model = model;
+    this.model = model || DEFAULT_MODEL;
+    this.fallbackModel = fallbackModel || DEFAULT_FALLBACK_MODEL;
+    this.deps = deps;
   }
 
   async extractInvoice(
     fileBase64: string,
     mimeType: string
   ): Promise<ExtractionResult> {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
-
     const now = new Date();
     const today = now.toISOString().slice(0, 10);
     const year = now.getFullYear();
@@ -46,18 +63,10 @@ export class GeminiProvider implements LLMProvider {
       },
     };
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-
-    if (!res.ok) {
-      const err = await res.text();
-      throw new Error(`Gemini API error (${res.status}): ${err}`);
-    }
-
-    const json = await res.json();
+    const json = (await generateContent(
+      { apiKey: this.apiKey, model: this.model, fallbackModel: this.fallbackModel, body },
+      this.deps
+    )) as GeminiResponse;
     const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!text) throw new Error("No content in Gemini response");
 
