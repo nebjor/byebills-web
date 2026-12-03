@@ -79,6 +79,7 @@ create trigger on_auth_user_created
 create or replace function public.consume_extraction()
 returns table (allowed boolean, used int, cap int, reason text)
 language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
 declare
   v_user        uuid := auth.uid();
   v_today       date := (now() at time zone 'utc')::date;
@@ -149,6 +150,7 @@ $$;
 create or replace function public.extraction_status()
 returns table (status text, trial_days_left int, used_today int, daily_cap int, remaining_today int)
 language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
 declare
   v_user        uuid := auth.uid();
   v_today       date := (now() at time zone 'utc')::date;
