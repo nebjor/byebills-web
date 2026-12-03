@@ -197,20 +197,18 @@ end;
 $$;
 
 -- ---- refund one unit if the LLM call fails after we reserved it -------------
-create or replace function public.refund_extraction()
+-- Server-only (service role). See refund_server_only.sql for existing databases.
+create or replace function public.refund_extraction(p_user uuid)
 returns void language plpgsql security definer set search_path = public as $$
-declare
-  v_user  uuid := auth.uid();
-  v_today date := (now() at time zone 'utc')::date;
 begin
-  if v_user is null then return; end if;
   update public.extraction_usage
      set used = greatest(0, used - 1)
-   where user_id = v_user and day = v_today;
+   where user_id = p_user and day = (now() at time zone 'utc')::date;
 end;
 $$;
+revoke all on function public.refund_extraction(uuid) from public, anon, authenticated;
+grant execute on function public.refund_extraction(uuid) to service_role;
 
 -- ---- only authenticated users may call the functions -----------------------
 grant execute on function public.consume_extraction() to authenticated;
 grant execute on function public.extraction_status()  to authenticated;
-grant execute on function public.refund_extraction()  to authenticated;

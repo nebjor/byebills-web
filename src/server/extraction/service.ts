@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "../errors";
 import { checkUpload } from "../uploads";
 import { decideQuota, type QuotaRow } from "../quota";
+import { refundScan } from "../refund";
+import { createAdminClient } from "../auth";
 import { getLLMProvider } from "./llm";
 
 /** Validates the upload and returns its base64 + mime type. Throws AppError. */
@@ -48,27 +50,27 @@ export async function consumeQuota(supabase: SupabaseClient) {
   return decision;
 }
 
-async function refundQuota(supabase: SupabaseClient) {
-  const { error } = await supabase.rpc("refund_extraction");
-  if (error) console.error("[quota] refund_extraction failed", error);
-}
-
 /** Validate -> reserve quota -> extract; refunds the scan if we fail. */
-async function extractWithQuota(supabase: SupabaseClient, file: File | null, defaultMime?: string) {
+async function extractWithQuota(
+  supabase: SupabaseClient,
+  userId: string,
+  file: File | null,
+  defaultMime?: string
+) {
   const { base64, mimeType } = await readUpload(file, { defaultMime });
   const quota = await consumeQuota(supabase);
   try {
     const result = await runExtraction(base64, mimeType);
     return { ...result, quota };
   } catch (err) {
-    await refundQuota(supabase); // don't charge the user for our failure
+    await refundScan(createAdminClient(), userId); // don't charge the user for our failure
     throw err;
   }
 }
 
 /** Mobile endpoint: response shape is part of the app contract. */
-export async function extractForMobile(supabase: SupabaseClient, file: File | null) {
-  const { extraction, quota } = await extractWithQuota(supabase, file, "image/jpeg");
+export async function extractForMobile(supabase: SupabaseClient, userId: string, file: File | null) {
+  const { extraction, quota } = await extractWithQuota(supabase, userId, file, "image/jpeg");
   return {
     extraction: extraction.data,
     confidence: extraction.confidence,
@@ -106,7 +108,7 @@ export async function extractForWeb(
     .maybeSingle();
   if (!business) throw new AppError(404, "Business not found");
 
-  const { extraction, providerName } = await extractWithQuota(supabase, file);
+  const { extraction, providerName } = await extractWithQuota(supabase, userId, file);
   const duplicateHash = duplicateHashFor(businessId, extraction.data);
 
   const { data: existing } = await supabase
