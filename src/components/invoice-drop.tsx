@@ -267,9 +267,12 @@ export default function InvoiceDrop({
                       </span>
                     </p>
                   )}
+                  {f.status === "error" && f.error && (
+                    <p className="text-xs text-red-600">{f.error}</p>
+                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <StatusBadge status={f.status} error={f.error} />
+                  <StatusBadge status={f.status} />
                   {f.status === "error" && (
                     <button
                       onClick={() => retry(f.id)}
@@ -302,13 +305,13 @@ export default function InvoiceDrop({
   );
 }
 
-function StatusBadge({ status, error }: { status: DropStatus; error?: string }) {
+function StatusBadge({ status }: { status: DropStatus }) {
   const map: Record<DropStatus, { label: string; className: string }> = {
     queued: { label: "Queued", className: "text-zinc-400" },
     reading: { label: "Liest …", className: "text-brand" },
     done: { label: "Erledigt", className: "text-green-600" },
     duplicate: { label: "Duplikat", className: "text-amber-600" },
-    error: { label: error || "Fehler", className: "text-red-600" },
+    error: { label: "Fehler", className: "text-red-600" },
   };
   const { label, className } = map[status];
   return <span className={`shrink-0 font-medium ${className}`}>{label}</span>;
