@@ -57,6 +57,16 @@ import use explicit `.ts` relative imports and avoid the `@/` alias.
 `/api/mobile/extract` and `/api/account/delete` are a contract with `nebjor/byebills-mobile`:
 keep their URLs and response shapes unchanged.
 
+### End-to-end tests
+
+`npm run build && npm run e2e` drives /drop of the production build in a browser against a local
+fake Gemini server (`e2e/offline.mjs` redirects the calls and blocks all other hosts). CI runs it too;
+locally run `npx playwright install chromium` once.
+
+`npm run e2e:live` is opt-in and calls the **real** Gemini API (8 to 24 calls): it reads synthetic Swiss
+receipts with the primary and with the fallback model and compares amount, date, currency and VAT.
+The key comes from the environment or `.env.local`.
+
 Rate limiting (`/api/waitlist`, `/api/extract-demo`, `/api/auth/signup`) is keyed on the client
 IP (`x-forwarded-for`, set by Vercel) and stored in Postgres via `rate_limit_hit()`
 (`supabase/security_hardening.sql`). Limitations: it fails open if Supabase or the function is

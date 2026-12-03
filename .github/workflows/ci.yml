@@ -34,3 +34,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # E2E against a fake Gemini server. The live check (npm run e2e:live) never runs here.
+      - run: npx playwright install --only-shell chromium
+      - run: npm run e2e
