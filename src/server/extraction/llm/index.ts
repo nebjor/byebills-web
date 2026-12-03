@@ -1,23 +1,25 @@
 import type { LLMProvider } from "./types";
-import { GeminiProvider } from "./gemini";
+import { AnthropicProvider } from "./anthropic.ts";
+import { GeminiProvider } from "./gemini.ts";
+import { LastResortProvider } from "./last-resort.ts";
 
-// TODO: Add AnthropicProvider, OpenAIProvider when testing those
+// TODO: Add OpenAIProvider when testing it
 
-export function getLLMProvider(): LLMProvider {
-  const provider = process.env.LLM_PROVIDER ?? "gemini";
+export function getLLMProvider(env: Record<string, string | undefined> = process.env): LLMProvider {
+  const provider = env.LLM_PROVIDER ?? "gemini";
+  const anthropic = env.ANTHROPIC_API_KEY ? new AnthropicProvider(env.ANTHROPIC_API_KEY) : null;
 
   switch (provider) {
     case "gemini": {
-      const key = process.env.GOOGLE_GEMINI_API_KEY;
+      const key = env.GOOGLE_GEMINI_API_KEY;
       if (!key) throw new Error("GOOGLE_GEMINI_API_KEY not set");
       // Both models can be switched without a code change.
-      return new GeminiProvider(key, process.env.GEMINI_MODEL, process.env.GEMINI_FALLBACK_MODEL);
+      const gemini = new GeminiProvider(key, env.GEMINI_MODEL, env.GEMINI_FALLBACK_MODEL);
+      return anthropic ? new LastResortProvider(gemini, anthropic) : gemini;
     }
-    // case "anthropic": {
-    //   const key = process.env.ANTHROPIC_API_KEY;
-    //   if (!key) throw new Error("ANTHROPIC_API_KEY not set");
-    //   return new AnthropicProvider(key);
-    // }
+    case "anthropic":
+      if (!anthropic) throw new Error("ANTHROPIC_API_KEY not set");
+      return anthropic;
     // case "openai": {
     //   const key = process.env.OPENAI_API_KEY;
     //   if (!key) throw new Error("OPENAI_API_KEY not set");
